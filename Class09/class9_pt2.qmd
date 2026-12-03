@@ -1,8 +1,11 @@
 ---
 title: "Class 9: Comparitive Structure Analysis"
 author: "Shuaa (TSS: 200177532)"
-format: html
+format:
+  gfm:
+    prefer-html: true
 ---
+
 
 ## Background
 
@@ -56,6 +59,7 @@ pdbs
 ```
 
 ```{r}
+#| eval: false
 library(bio3dview)
 
 view.pdbs(pdbs)
@@ -72,6 +76,7 @@ plot(pc.xray, pc.axes=c(1,2))
 ```
 
 ```{r}
+#| eval: false
 view.pca(pc.xray)
 ```
 

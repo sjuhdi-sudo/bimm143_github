@@ -233,7 +233,7 @@ pdbs <- pdbaln(files, fit = TRUE, exefile="msa")
 
 ## Annotate collected PDB structures
 
-```{r}
+```{, eval=FALSE}
 # Vector containing PDB database codes
 ids <- basename.pdb(pdbs$id)
 
@@ -241,7 +241,7 @@ anno <- pdb.annotate(ids)
 unique(anno$source)
 ```
 
-```{r}
+```{r, eval=FALSE}
 anno
 ```
 
@@ -271,7 +271,7 @@ plot(pc.xray, 1:2, col="grey50", bg=grps.rd, pch=21, cex=1)
 pc1 <- mktrj(pc.xray, pc=1, file="pc_1.pdb")
 ```
 
-```{r}
+```{r, eval=FALSE}
 #Plotting results with ggplot2
 library(ggplot2)
 library(ggrepel)
