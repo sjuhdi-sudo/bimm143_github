@@ -1,0 +1,64 @@
+---
+title: 'Class 17: Online session'
+author: "Shuaa Juhdi (TSS:200177532)"
+date: "2026-11-30"
+output: html_document
+---
+
+# Section 1. Proportion G/G in a population
+
+Downloaded a csv file from Ensemble <
+https://jun2026.archive.ensembl.org/Homo_sapiens/Variation/Sample?r=17:39894595-39895595;v=rs8067378;vdb=variation;vf=959672880#373531_tablePanel
+
+Here we read this CSV file
+
+```{r}
+mxl <- read.csv("373531-SampleGenotypes-Homo_sapiens_Variation_Sample_rs8067378.csv")
+head(mxl)
+```
+
+```{r}
+table(mxl$Genotype..forward.strand.)
+```
+
+```{r}
+table(mxl$Genotype..forward.strand.) / nrow(mxl)
+```
+
+## Section 4: Population Section Analysis
+One sample is obviously not enough to know what is happening in a population. You are
+interested in assessing genetic differences on a population scale. So, you processed about
+~230 samples and did the normalization on a genome level. Now, you want to find whether
+there is any association of the 4 asthma-associated SNPs (rs8067378...) on ORMDL3
+expression.
+
+How many samples do we have?
+
+```{r}
+expr <- read.table("rs8067378_ENSG00000172057.6.txt")
+head(expr)
+```
+
+```{r}
+nrow(expr)
+```
+
+```{r}
+table(expr$geno)
+
+# median expression for each genotype
+tapply(expr$exp, expr$geno, median)
+```
+
+```{r}
+library(ggplot2)
+```
+
+Lets make our boxplot
+
+```{r}
+ggplot(expr) + aes(geno, exp, fill=geno) +
+  geom_boxplot(notch=TRUE)
+```
+
+The A/A genotype has the highest median ORMDL3 expression, A/G is intermediate, and G/G is the lowest. Since the G allele is the asthma-associated allele, this suggests the SNP is associated with reduced ORMDL3 expression, and the non-overlapping notches indicate the difference is likely significant.
