@@ -1,0 +1,50 @@
+Nano is a simple text editor.
+Some key UNIX commands include
+
+- pwd:    print Working Dir (where are we)
+- cd:     Change Directory (move around)
+- ls:     List files in current Dir
+- mkdir:  Make a new Dir (new folder)
+- less:   Pager to display/read txt files (q to exit)
+- rm:     ReMove, i.e. delete BE CAREFULL!!!
+
+> Q. Can you list out all PDF files in your Downloads?
+
+ls ~/Downloads/*.pdf
+
+> Q. Can I create a new dir in my ~/Downloads dir called pdfs?
+
+mkdir ~/Downloads/pdfs
+
+> Q. Can I move all my Downloads pdf files to my new pdfs dir?
+       (i.e. tidy up all my PDF files...)
+       
+
+Change the permissions on our AWS keyfile:
+
+chmod 400 "/Users/apple/Downloads/bimm143_Shuaa.pem"     
+
+# Save the keyfile to a shell variable $KEY
+KEY="/Users/apple/Downloads/bimm143_Shuaa.pem"
+SERVER=ubuntu@ec2-34-222-24-240.us-west-2.compute.amazonaws.com
+
+# Connect to remote machine
+ssh -i $KEY $SERVER
+
+> Q1. What does the star character accomplish in gunzip *.faa.gz command here?
+The * is a wildcard that matches any string of characters, so *.faa.gz matches all three compressed 
+protein files and gunzip decompresses them in one command.
+
+> Q2. How many sequences are in this mouse.1.protein.faa file?
+57,055 sequences in mouse.1.protein.faa
+
+> Q3. What happens if you run the above head command without the > mm-first.fa part?
+Nothing is saved. head prints the first 11 lines straight to your screen (standard output) instead of into a file.
+Redirection with > is what sends that output into a file instead.
+
+> Q4. What happens if you were to use two ‘>’ symbols (i.e. >> mm-first.fa)?
+">>" appends the output to the end of the file, while a single > overwrites the file. 
+So running it again would add duplicate sequences to mm-first.fa instead of replacing them.
+
+> Q5. How would you determine how many sequences are in the mm-second.fa file?
+Use grep -c ">" mm-second.fa, which counts the lines starting with >, one per FASTA record. It was 95.

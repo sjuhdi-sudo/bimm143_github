@@ -1,0 +1,88 @@
+---
+title: "Class 15"
+author: "Shuaa (TSS:200177532)"
+format: pdf
+---
+### First 5 Questions
+> Q1. What does the star character accomplish in gunzip *.faa.gz command here?
+
+The * is a wildcard that matches any string of characters, so *.faa.gz matches all three compressed 
+protein files and gunzip decompresses them in one command.
+
+> Q2. How many sequences are in this mouse.1.protein.faa file?
+
+57,055 sequences in mouse.1.protein.faa
+
+> Q3. What happens if you run the above head command without the > mm-first.fa part?
+
+Nothing is saved. head prints the first 11 lines straight to your screen (standard output) instead of into a file. Redirection with > is what sends that output into a file instead.
+
+> Q4. What happens if you were to use two ‘>’ symbols (i.e. >> mm-first.fa)?
+
+">>" appends the output to the end of the file, while a single > overwrites the file. 
+So running it again would add duplicate sequences to mm-first.fa instead of replacing them.
+
+> Q5. How would you determine how many sequences are in the mm-second.fa file?
+
+Use grep -c ">" mm-second.fa, which counts the lines starting with >, one per FASTA record. It was 95.
+
+## Analyze your results in R
+
+> Q6. From reading your results into R how many alignments did we generate statistics for in total?
+
+```{r}
+res <- read.delim("/Users/apple/Desktop/mm-second.x.zebrafish.tsv", header=FALSE)
+
+colnames(res) <- c("qseqid", "sseqid", "pident",
+                   "length", "mismatch", "gapopen",
+                   "qstart", "qend", "sstart",
+                   "send", "evalue", "bitscore")
+
+head(res)
+nrow(res)
+```
+
+```{r}
+library(ggplot2)
+
+ggplot(res, aes(x=bitscore)) +
+  geom_histogram(bins=30)
+
+summary(res$bitscore)
+```
+> Q7.Using the ggplot2 package make a histogram of the bitscore values. What do you notice here? Recall that larger bitscores are better. What are the 6 number summary statistics of these bitscore values?
+
+The histogram of bitscores is right-skewed. Most alignments have low bitscores, while a small number of very high bitscores represent the best, most significant matches. The summary statistics are: Min = 26.2, 1st Qu. = 184, Median = 225, Mean = 223.3, 3rd Qu. = 266, Max = 897
+
+> Q8. From a new plot determine if there is a straightforward relationship between percent identity (pident) and bitscore (bitscore) for the alignments we generated (i.e. a plot of pident vs bitscore)?
+
+```{r}
+ggplot(res, aes(x=pident, y=bitscore)) +
+  geom_point()
+```
+
+No, there is no straightforward relationship. The plot of pident vs bitscore is scattered, because bitscore depends on the alignment length as well as percent identity, so alignments with similar percent identity can have very different bitscores.
+
+> Q9.  Finally, generate the following plot with associated trend line?
+
+```{r}
+ggplot(res, aes(x=pident * length, y=bitscore)) +
+  geom_point(alpha=0.1) +
+  geom_smooth(method="lm", se=FALSE, color="red") +
+  xlab("Percent Identity * Alignment Length") +
+  ylab("Bit Score")
+```
+
+There is a strong positive linear relationship between bitscore and percent identity times alignment length. The two measures of alignment length differ because length includes gaps in the alignment, whereas qend - qstart only covers the span of the query sequence.”
+
+> Q10. Can you generate a similar plot with -log(evalue) on the y-axis? Why do we typically work with -log values in this case? Note that an E-value of exactly 0 gives Inf here, so those points will be dropped from your plot.
+
+```{r}
+ggplot(res, aes(x=pident * length, y=-log(evalue))) +
+  geom_point(alpha=0.1) +
+  geom_smooth(method="lm", se=FALSE, color="red") +
+  xlab("Percent Identity * Alignment Length") +
+  ylab("-log(E-value)")
+```
+The plot of -log(evalue) against percent identity times alignment length shows a positive relationship similar to the bitscore plot. We use -log values because E-values span many orders of magnitude, and the log transform spreads them out so they can be visualized, while the negative sign makes larger values correspond to more significant matches.
+
