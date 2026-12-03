@@ -1,0 +1,352 @@
+---
+title: "Class 12: Transcriptomics and the analysis of RNA-Seq data"
+author: "Shuaa (TSS: 200177532)"
+format: pdf
+---
+
+## Background
+
+Today we will do our first RNASeq analysis of a dataset from a study of a common syntheitc glucosteroid, called dexamethasone, on airway smooth muscle cells.
+
+## Data Import
+
+There are two input CSV files to read, the first is so-called "counts" data the 2nd is metadata about the design of the experiment (i.e. the columns in "counts"):
+
+```{r}
+counts <- read.csv("airway_scaledcounts.csv", row.names=1)
+metadata <- read.csv("airway_metadata.csv")
+```
+
+```{r}
+head(counts)
+```
+```{r}
+head(metadata)
+
+```
+
+> Q1. How many genes are in this dataset? 
+
+```{r}
+nrow(counts)
+```
+
+> Q2. How many ‘control’ cell lines do we have?
+
+```{r}
+table(metadata$dex)
+```
+
+### Our Plan 
+We want to compare "control" vs "treated" (i.e no-drug vs drug experiments). We can calculate the mean count value for every gene (rows) in all 4 "control" experiments and compare it to the mean "count" value in all "treated" experiments (i.e. columns).
+
+1. Extract all "control" columns
+2. Calculate the mean for each row (gene) of these columns
+3. Do the same for "treated" to get a `treated.mean`
+
+## Toy differential gene expression
+
+
+```{r}
+control <- metadata[metadata[,"dex"]=="control",]
+control.counts <- counts[ ,control$id]
+control.mean <- rowSums( control.counts )/4 
+head(control.mean)
+```
+
+> Q3. How would you make the above code in either approach more robust? Is there a function that could help here?
+
+The main issue is the /4 since if you add more samples, the division will be wrong and the mean will be slightly wrong as well. The function `rowMeans()` can fix this issue:
+```{r}
+control <- metadata[metadata[,"dex"]=="control",]
+control.mean <- rowMeans(counts[, control$id])
+head(control.mean)
+```
+
+> Q4. Follow the same procedure for the treated samples (i.e. calculate the mean per gene across drug treated samples and assign to a labeled vector called treated.mean)
+
+```{r}
+treated <- metadata[metadata[,"dex"]=="treated",]
+treated.mean <- rowMeans(counts[, treated$id])
+head(treated.mean)
+```
+
+We will combine our meancount data for bookkeeping purposes.
+
+```{r}
+meancounts <- data.frame(control.mean, treated.mean)
+```
+
+```{r}
+colSums(meancounts)
+```
+
+
+> Q5 (a). Create a scatter plot showing the mean of the treated samples against the mean of the control samples.
+
+```{r}
+plot(meancounts[,1], meancounts[,2], xlab="Control", ylab="Treated")
+```
+
+> Q5 (b).You could also use the ggplot2 package to make this figure producing the plot below. What geom_?() function would you use for this plot?
+
+`geom_point()`
+
+```{r}
+library(ggplot2)
+
+ggplot(meancounts) +
+  aes(x = control.mean, y = treated.mean) +
+  geom_point()
+```
+
+> Q6. Try plotting both axes on a log scale. What is the argument to plot() that allows you to do this?
+
+```{r}
+plot(meancounts[,1], meancounts[,2], log="xy",
+     xlab="log10(Control)", ylab="log10(Treated)")
+```
+
+If you are using ggplot have a look at the function scale_x_continuous(trans="log2") and of course do the same for the y axis.
+
+```{r}
+library(ggplot2)
+
+ggplot(meancounts) +
+  aes(x = control.mean, y = treated.mean) +
+  geom_point(alpha=0.5) +
+  scale_x_continuous(trans="log2") +
+  scale_y_continuous(trans="log2")
+```
+
+Let's add our our Log2 Fold change `log2fc` values to our `meancounts` data frame.
+
+```{r}
+meancounts$log2fc <- log2(meancounts$treated.mean / meancounts$control.mean)
+```
+
+```{r}
+head(meancounts)
+```
+
+A common threshold for calling a game "up regulated" is a log2fc value of +2. For "down regulated" it is -2.
+
+First filter out zero count genes - as we can't say anything about them if we don't have any count data for them.
+
+```{r}
+zero.vals <- which(meancounts[,1:2]==0, arr.ind=TRUE)
+
+to.rm <- unique(zero.vals[,1])
+mycounts <- meancounts[-to.rm,]
+head(mycounts)
+```
+> Q7.What is the purpose of the arr.ind argument in the which() function call above? Why would we then take the first column of the output and need to call the unique() function?
+
+Without arr.ind=TRUE, which() treats the data as one long vector and returns single positions, which are hard to map back to genes. With arr.ind=TRUE, it returns array indices: a matrix with a row and a col for every TRUE (every zero). That tells us which gene (row) and which sample (column) contains the zero.
+
+> Q. How many genes are "up regulated" at +2 or above?
+
+```{r}
+sum(mycounts$log2fc >= 2)
+```
+
+> Q8. Using the up.ind vector above can you determine how many up regulated genes we have at the greater than 2 fc level?
+
+```{r}
+sum(mycounts$log2fc > 2)
+```
+
+> Q9. Using the down.ind vector above can you determine how many down regulated genes we have at the greater than 2 fc level?
+
+```{r}
+sum(mycounts$log2fc < -2)
+```
+
+> Q10.Do you trust these results? Why or why not?
+
+Not yet. Fold change alone is misleading for a few reasons: No statistical significance, low counts inflate fold change, variance is ignored, and raw counts aren’t properly normalized.
+## DESeq2 Analysis
+
+Let's do this properly and put a P-value on these differences to keep our inner stats nerd happy!
+
+```{r, message=FALSE}
+library(DESeq2)
+```
+
+To use DESeq2 we need to have out input data (our `counts` and `metadata`) stored together in a specific format that DESeq uses.
+
+```{r}
+## Setup for DESeq
+dds <- DESeqDataSetFromMatrix(countData = counts,
+                              colData = metadata,
+                              design = ~dex)
+```
+
+Now we can run the main analysis with the `DESeq()` function:
+
+```{r}
+dds <- DESeq(dds)
+```
+
+We can get our main results table from this `dds` object with the `results()` function:
+```{r}
+res <- results(dds)
+head(res)
+```
+
+```{r}
+2000 *0.05
+38600*0.05
+```
+
+##Summary Figure 
+
+A common plot in this type of work combines log2fc values and adjusted P-values together into one figure to highlight genes to focus on that both change allot in expression values and that change is significant . Some people call this a volcano plot
+
+```{r}
+ggplot(res) +
+  aes(log2FoldChange, padj) +
+  geom_point()
+```
+
+```{r}
+ggplot(res) +
+  aes(log2FoldChange, -log(padj)) +
+  geom_point() +
+  geom_vline(xintercept = -2, col="red") +
+  geom_vline(xintercept = +2, col="red") +
+  geom_hline(yintercept = -log(0.05), col="red")
+
+```
+
+Add color to our volcano plot to more clearly highlight the subset of genes that we will take forward next day to further analysis.
+
+```{r}
+# Setup our custom point color vector 
+mycols <- rep("gray", nrow(res))
+mycols[ abs(res$log2FoldChange) > 2 ]  <- "red" 
+
+inds <- (res$padj < 0.01) & (abs(res$log2FoldChange) > 2 )
+mycols[ inds ] <- "blue"
+
+# Volcano plot with custom colors 
+plot( res$log2FoldChange,  -log(res$padj), 
+ col=mycols, ylab="-Log(P-value)", xlab="Log2(FoldChange)" )
+
+# Cut-off lines
+abline(v=c(-2,2), col="gray", lty=2)
+abline(h=-log(0.1), col="gray", lty=2)
+```
+
+## Save our results so far
+```{r}
+write.csv(res, file="my_results.csv")
+```
+
+
+## Adding Annotation
+
+Our main results to date are in the object called `res`. It has only ENSEMBLE IDs at the moment `rownames(res)`
+
+```{r}
+head(res)
+```
+
+We will use two bioconductor packages to add gene symbols and entrez IDs to our results. These are **AnnotationDBI** and **org.Hs.eg.db**
+
+To install these we need to use `BiocManager::install()`
+```{r}
+library(AnnotationDbi)
+library(org.Hs.eg.db)
+```
+
+Let's first have a peak at the different database formats we can "map" between:
+```{r}
+columns(org.Hs.eg.db)
+```
+We can use the `mapIds()` function to translate or map our "ENSEMBL" format rownames to gene "SYMBOL" etc.
+
+```{r}
+res$symbol <- mapIds(org.Hs.eg.db, 
+                    keys=rownames(res), #Our current IDs
+                    keytype = "ENSEMBL", #Their current format
+                    column = "SYMBOL") # The format we want!
+head(res)
+```
+
+We can also add "GENENAME" and "ENTREZID", can you add these in the same way resulting in a `res$genename` and `res$entrez` columns in our main `res` results object:
+
+```{r}
+res$genename <- mapIds(org.Hs.eg.db, 
+                    keys=rownames(res), #Our current IDs
+                    keytype = "ENSEMBL", #Their current format
+                    column = "GENENAME") # The format we want!
+res$entrez <- mapIds(org.Hs.eg.db, 
+                    keys=rownames(res), #Our current IDs
+                    keytype = "ENSEMBL", #Their current format
+                    column = "ENTREZID") # The format we want!
+head(res)
+```
+
+
+## Pathway Analysis
+
+For this analysis we need 3 more packages that I can install with `BiocManager::install( c("pathview", "gage", "gageData") )`
+
+```{r}
+library(gage)
+library(gageData)
+library(pathview)
+```
+
+As input gage wants a simple vector of importance (e.g our log2 fold-change values) that has the correct gene IDs set as the `names()`.
+
+```{r}
+x <- c(barry=1,kris=5,ana=10)
+x
+```
+
+```{r}
+names(x) <-c("student1", "student2", "student3")
+x
+```
+
+```{r}
+foldchanges <- res$log2FoldChange
+names(foldchanges) <- res$entrez
+```
+
+```{r}
+# Load my gene-sets/pathways
+data(kegg.sets.hs)
+keggres = gage(foldchanges, gsets=kegg.sets.hs)
+```
+
+What is in our gage results?
+```{r}
+attributes(keggres)
+```
+Look at the top 3 "down regulated" KEGG pathways
+```{r}
+head(keggres$less, 3)
+```
+
+We can take any of these "pathways" via their KEGG hsa ID and our `foldchanges` vector and see how our genes map to the pathway.
+
+```{r}
+pathview(gene.data=foldchanges, pathway.id="hsa05310")
+```
+
+![](hsa05310.pathview.png)
+
+```{r}
+pathview(gene.data=foldchanges, pathway.id="hsa04940")
+```
+
+![](hsa04940.pathview.png)
+
+```{r}
+pathview(gene.data=foldchanges, pathway.id="hsa05332")
+```
+
+![](hsa05332.pathview.png)
