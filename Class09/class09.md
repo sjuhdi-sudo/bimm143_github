@@ -167,7 +167,7 @@ pdb <- read.pdb("1hsg")
       Note: Accessing on-line PDB file
 
     Warning in get.pdb(file, path = tempdir(), verbose = FALSE):
-    /var/folders/yh/n9yctz5n7nb77xc4zwmm1mk80000gn/T//RtmpRzzdg3/1hsg.pdb exists.
+    /var/folders/yh/n9yctz5n7nb77xc4zwmm1mk80000gn/T//Rtmpts4ImV/1hsg.pdb exists.
     Skipping download
 
 ``` r
@@ -276,8 +276,8 @@ adk <- read.pdb("6s36")
 m <- nma(adk)
 ```
 
-     Building Hessian...        Done in 0.05 seconds.
-     Diagonalizing Hessian...   Done in 0.408 seconds.
+     Building Hessian...        Done in 0.064 seconds.
+     Diagonalizing Hessian...   Done in 0.41 seconds.
 
 ``` r
 plot(m)
